@@ -1,0 +1,59 @@
+Description: Close the screen-share dialog when the app closes its session.
+ .
+ Electron apps such as Slack start several ScreenCast sessions per share
+ and close most of them while the picker is still open. Session.close ()
+ stopped the mutter session but left its dialog on screen, so each share
+ showed up to five pickers, and Share in an abandoned one failed with
+ "Object does not exist at path /org/gnome/Mutter/ScreenCast/Session/uN".
+ Destroy the dialog on close and answer the pending Start as cancelled.
+ Also fix the monitor error message, which said "record virtual".
+--- a/src/ScreenCast/Session.vala
++++ b/src/ScreenCast/Session.vala
+@@ -50,6 +50,7 @@ public class ScreenCast.Session : Object {
+     private CursorMode cursor_mode;
+ 
+     private PipeWireStream[] streams = {};
++    private Dialog? dialog = null;
+     private int required_streams = 0;
+ 
+     internal async bool init () {
+@@ -86,7 +87,7 @@ public class ScreenCast.Session : Object {
+     }
+ 
+     internal void start (string app_id, string parent_window) {
+-        var dialog = new Dialog (source_types, allow_multiple) {
++        dialog = new Dialog (source_types, allow_multiple) {
+             title = _("An application wants to access the screen"),
+             secondary_icon = new ThemedIcon ("emblem-portal-screencast"),
+             secondary_text = _("Select which parts of the screen to share:"),
+@@ -118,6 +119,7 @@ public class ScreenCast.Session : Object {
+             }
+ 
+             dialog.destroy ();
++            dialog = null;
+         });
+ 
+         dialog.present ();
+@@ -192,7 +194,7 @@ public class ScreenCast.Session : Object {
+         try {
+             path = yield session.record_monitor (connector, options);
+         } catch (Error e) {
+-            warning ("Failed to record virtual: %s", e.message);
++            warning ("Failed to record monitor: %s", e.message);
+             return false;
+         }
+ 
+@@ -254,6 +256,13 @@ public class ScreenCast.Session : Object {
+     }
+ 
+     public async void close () throws DBusError, IOError {
++        // The app can close the session while the dialog is still open; a late Share would then fail.
++        if (dialog != null) {
++            dialog.destroy ();
++            dialog = null;
++            started (1, streams);
++        }
++
+         try {
+             yield session.stop ();
+         } catch (Error e) {
