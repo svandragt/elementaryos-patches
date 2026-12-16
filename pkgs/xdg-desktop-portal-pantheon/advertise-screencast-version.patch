@@ -1,0 +1,17 @@
+Description: Export the ScreenCast version property as "version".
+ .
+ Vala exported the property as "Version", but xdg-desktop-portal reads the
+ backend's lowercase "version". It read 0, so it ignored
+ AvailableCursorModes and refused METADATA cursor mode with "Unavailable
+ cursor mode". Screen recorders could not record the pointer track.
+Origin: backport, https://github.com/elementary/portals/pull/191
+--- a/src/ScreenCast/Portal.vala
++++ b/src/ScreenCast/Portal.vala
+@@ -23,6 +23,7 @@ public enum ScreenCast.CursorMode {
+ public class ScreenCast.Portal : Object {
+     public SourceType available_source_types { get; default = MONITOR | WINDOW | VIRTUAL; }
+     public CursorMode available_cursor_modes { get; default = HIDDEN | EMBEDDED | METADATA; }
++    [DBus (name = "version")]
+     public uint version { get; default = 3; }
+ 
+     private DBusConnection connection;
